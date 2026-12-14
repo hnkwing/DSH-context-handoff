@@ -9,6 +9,7 @@ import {
   describeState,
   initialState,
   parseCommand,
+  sessionScope,
   triggerFor,
 } from '../lib/guard.js'
 import { buildReminder, summaryOf } from '../lib/prompt.js'
@@ -27,6 +28,7 @@ test('initial state is an off guard at the default threshold', () => {
   assert.equal(state.mode, 'threshold')
   assert.equal(state.threshold, DEFAULT_THRESHOLD)
   assert.equal(state.compactionCount, 0)
+  assert.equal(state.reminderCount, 0)
   assert.deepEqual(MODES, ['threshold', 'compaction', 'both'])
 })
 
@@ -89,6 +91,52 @@ test('applyEvent folds only its own events and keeps unrelated state identical',
   assert.equal(applyEvent(compacted, { type: 'compaction/start', data: {} }), compacted)
 })
 
+test('sessionScope tells a subagent child from a top-level session', () => {
+  assert.equal(sessionScope(undefined), 'root')
+  assert.equal(sessionScope({}), 'root')
+  assert.equal(sessionScope({ delegationDepth: 0 }), 'root')
+  assert.equal(sessionScope({ origin: 'subagent' }), 'subagent')
+  assert.equal(sessionScope({ delegationDepth: 2 }), 'subagent')
+})
+
+test('an armed session never leaks into a fork or a subagent child', () => {
+  // A fork inherits the parent's prefix (3 events); arming arrives as a live
+  // command at the cut or later, and inherited ones must be ignored.
+  const state = initialState('subagent', 3)
+  const inheritedArming = { seq: 1, type: 'command/run', data: { name: 'handoff', args: 'on' } }
+  const liveArming = { seq: 4, type: 'command/run', data: { name: 'handoff', args: 'on' } }
+
+  assert.equal(applyEvent(state, inheritedArming), state, 'the inherited prefix is not an instruction')
+  const armed = applyEvent(state, liveArming)
+  assert.equal(armed.enabled, true, 'the child may still be armed deliberately')
+
+  // Inherited compactions and reminders are not the child's history either.
+  assert.equal(applyEvent(state, { seq: 2, type: 'compaction/summary', data: {} }), state)
+  const inheritedReminder = {
+    seq: 2,
+    type: 'user/message',
+    data: { source: { kind: 'context-handoff-guard' } },
+  }
+  assert.equal(applyEvent(state, inheritedReminder), state)
+  assert.equal(applyEvent(state, { ...inheritedReminder, seq: 9 }).reminderCount, 1)
+
+  // An unseeded session folds everything, including its first event.
+  const root = initialState('root', 0)
+  assert.equal(applyEvent(root, { seq: 0, type: 'command/run', data: { name: 'handoff', args: 'on' } }).enabled, true)
+})
+
+test('applyEvent counts the reminders the plugin already injected', () => {
+  const state = initialState()
+  const ours = {
+    type: 'user/message',
+    data: { source: { kind: 'context-handoff-guard', form: 'notice' }, content: [] },
+  }
+  const theirs = { type: 'user/message', data: { source: { kind: 'user' }, content: [] } }
+  assert.equal(applyEvent(state, theirs), state)
+  assert.equal(applyEvent(state, ours).reminderCount, 1)
+  assert.equal(applyEvent(applyEvent(state, ours), ours).reminderCount, 2)
+})
+
 test('threshold trigger fires once per episode and re-arms after a compaction', () => {
   const state = applyCommand(initialState(), 'on')
   const runtime = createRuntime(state)
@@ -116,8 +164,12 @@ test('compaction trigger ignores compactions that finished before arming', () =>
   const next = applyEvent(state, COMPACTION)
   assert.deepEqual(triggerFor(next, runtime, 30), { cause: 'compaction' })
 
+  // The compaction trigger is one-shot per arming, unlike the threshold trigger.
   runtime.firedEpisode = next.compactionCount
+  runtime.firedCompaction = true
   assert.equal(triggerFor(next, runtime, 30), null)
+  const later = applyEvent(next, COMPACTION)
+  assert.equal(triggerFor(later, runtime, 30), null)
 })
 
 test('both mode reports a shared cause when the two triggers coincide', () => {
@@ -143,14 +195,15 @@ test('a disabled guard never fires, and a stale runtime is ignored', () => {
   assert.equal(triggerFor(disabled, runtime, 99), null)
 })
 
-test('describeState reports the mode it will use', () => {
-  assert.match(describeState(initialState()), /is off/)
+test('describeState reports the mode it will use in one line', () => {
+  assert.match(describeState(initialState()), /^Handoff guard off/)
   const on = applyCommand(initialState(), 'on')
-  assert.match(describeState(on), /is on/)
-  assert.match(describeState(on), /90% of the context window/)
+  assert.match(describeState(on), /^Handoff guard on/)
+  assert.match(describeState(on), /reminds at 90%/)
+  assert.match(describeState(on), /compactions 0 · reminders 0/)
   const compaction = applyCommand(applyCommand(on, 'mode compaction'), 'threshold 50')
-  assert.match(describeState(compaction), /when a context compaction completes/)
-  assert.doesNotMatch(describeState(compaction), /50% of the context window/)
+  assert.match(describeState(compaction), /on the first compaction after arming/)
+  assert.doesNotMatch(describeState(compaction), /50%/)
 })
 
 test('the reminder names the trigger, the occupancy, and the three handoff steps', () => {

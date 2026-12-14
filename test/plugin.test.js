@@ -69,7 +69,7 @@ test('apply registers the projection, the pre-step listener, and /handoff', asyn
   await apply(fake.ctx)
 
   assert.equal(fake.definition.key, 'contextHandoffGuard')
-  assert.equal(fake.definition.stateVersion, 1)
+  assert.equal(fake.definition.stateVersion, 2)
   assert.equal(fake.command.name, 'handoff')
   assert.equal(fake.listeners.length, 1)
   assert.equal(fake.listeners[0].event, 'agent/pre-step')
@@ -164,6 +164,14 @@ test('compaction mode fires on a compaction that lands while armed', async () =>
   )
   assert.equal(after.messages.length, 1)
   assert.match(after.messages[0].content[0].text, /compaction #1 has just completed/)
+
+  // The compaction trigger is spent: a second compaction stays silent.
+  fold(fake, [{ type: 'compaction/summary', data: { compactionId: 'c2' } }])
+  const later = await listener(
+    { agent: { session: fake.session }, messages: [], signal: { aborted: false } },
+    async () => ({ kind: 'enter', messages: [] }),
+  )
+  assert.equal(later.messages.length, 0)
 })
 
 test('the command handler reports the folded state and rejects bad arguments', async () => {
@@ -174,13 +182,13 @@ test('the command handler reports the folded state and rejects bad arguments', a
 
   let result = read()
   assert.equal(result.kind, 'success')
-  assert.match(result.text, /is off/)
+  assert.match(result.text, /^Handoff guard off/)
   assert.equal(fake.command.description, 'Arm, configure, or read the context handoff guard of this session')
 
   fold(fake, [handoff('on'), handoff('threshold 70')])
   result = read()
-  assert.match(result.text, /is on/)
-  assert.match(result.text, /70% of the context window/)
+  assert.match(result.text, /^Handoff guard on/)
+  assert.match(result.text, /reminds at 70%/)
 
   const bad = fake.command.handler({ agent: { session: fake.session }, rawInput: 'threshold 300' })
   assert.equal(bad.kind, 'error')

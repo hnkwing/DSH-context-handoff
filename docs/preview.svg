@@ -11,13 +11,15 @@
     <rect x="72" y="63" width="90" height="8" rx="4" fill="#e4e7ee" />
     <circle cx="402" cy="52" r="5" fill="#e4e7ee" />
     <circle cx="422" cy="52" r="5" fill="#e4e7ee" />
-    <rect x="452" y="38" width="100" height="28" rx="9" fill="#3568d4" />
-    <circle cx="470" cy="52" r="4" fill="#ffffff" />
-    <rect x="482" y="49" width="54" height="6" rx="3" fill="#ffffff" opacity="0.95" />
+    <rect x="446" y="38" width="114" height="28" rx="9" fill="#3568d4" />
+    <circle cx="464" cy="52" r="4" fill="#ffffff" />
+    <rect x="476" y="49" width="42" height="6" rx="3" fill="#ffffff" opacity="0.95" />
+    <path d="M528 43 L528 61" stroke="#ffffff" stroke-width="1.4" opacity="0.55" />
+    <path d="M536 49 L544 49 L540 54 Z" fill="#ffffff" opacity="0.95" />
   </g>
 
   <!-- Anchor line from the switch to its panel -->
-  <path d="M502 68 L502 94" stroke="#3568d4" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" />
+  <path d="M503 68 L503 94" stroke="#3568d4" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" />
 
   <!-- Settings panel -->
   <g>

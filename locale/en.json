@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Context handoff guard",
-    "description": "Adds a switch in the session header that arms a context handoff guard for that session. When the context window reaches the chosen percentage, or when the session's first context compaction runs (your choice), the model receives an automatic reminder to stop the task at a safe checkpoint, write a handoff document for the successor session, and return a copy-pasteable continuation prompt. The guard is off by default, remembers its setting per session, and never blocks a turn or sends a model request by itself.",
+    "description": "Adds a compact Handoff control to the session header: press its label to arm the guard for that session, press the chevron for its settings. When the context window reaches the chosen percentage, or when the first context compaction after arming completes (your choice), the model receives an automatic reminder to stop the task at a safe checkpoint, write a handoff document for the successor session, and return a copy-pasteable continuation prompt. The guard is off by default, remembers its setting per session, does not carry into subagent or forked sessions, and never blocks a turn or sends a model request by itself.",
     "detail": "docs/DETAIL.md"
   }
 }

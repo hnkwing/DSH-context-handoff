@@ -5,7 +5,8 @@ installable DSH bundle.
 
 Long tasks lose quality when the context window fills: the model forgets what it
 already verified, repeats dead ends, and the automatic compaction quietly throws
-away the detail it needed. This plugin adds one switch to every session header.
+away the detail it needed. This plugin adds one compact control to every session
+header.
 When you arm it and the context window reaches a percentage you choose (or when
 the session's first context compaction completes — your choice), the model
 receives an automatic context message that tells it to:
@@ -20,23 +21,29 @@ quality decay.
 
 ## Highlights
 
-- **One switch in the session header**, next to the session title, plus a
-  settings panel: on/off, trigger mode, and the threshold percentage.
+- **One control in the session header**, next to the session title: press the
+  label to arm or disarm the guard for that session, press the chevron for its
+  settings (trigger mode and threshold).
 - **Two triggers, your choice:** a context-occupancy percentage (default **90%**),
-  the session's **first context compaction**, or **either one**.
+  the session's **first context compaction after you arm it**, or **either one**.
 - **A real context injection, not a prompt hack.** The reminder is an admitted
   user-role message attributed to this plugin, recorded in the session log like
   the rest of the conversation, so it survives reload, resume, and fork.
-- **Once per context episode.** The guard speaks once, then stays quiet; a
-  completed compaction starts a new episode and re-arms it. Compactions that
-  finished before you armed the guard never fire retroactively.
+- **Measured pacing.** A threshold reminder speaks once per context episode; a
+  completed compaction starts the next episode and re-arms it. The compaction
+  trigger fires once per arming, and compactions that finished before you armed
+  the guard never fire retroactively.
+- **Subagents stay ordinary.** The setting belongs to the session you armed. A
+  subagent child session, and any fork of an armed session, starts with the
+  guard off: the fold ignores the fork-inherited prefix, so arming a parent
+  cannot silently arm the sessions it delegates to.
 - **Durable per session, zero extra storage.** The setting is folded from the
   durable session log, not a side file or `localStorage`.
 - **No model calls of its own, no blocked turns.** The guard measures the
   context the Harness already measured and injects a message into a step that
   was going to happen anyway.
-- **English and Persian UI**, host theme tokens, keyboard and screen-reader
-  handling.
+- **Localized copy** (English and Persian dictionaries), host theme tokens,
+  keyboard and screen-reader handling.
 
 ![An active Handoff switch in a session header opens a panel with an on switch, a three-way trigger choice, a threshold slider and live context occupancy; beside it, a completed handoff document leads to the next session.](docs/preview.svg)
 
@@ -90,23 +97,29 @@ its next install — prefer the Plugins page or the command line.
 
 ## Use
 
-Open a session. A compact **Handoff** button sits in the session header beside
-the title; a hollow dot means the guard is off, a filled dot means it is armed
-for this session.
+Open a session. A compact **Handoff** control sits in the session header beside
+the title: the label part is the switch (a hollow dot means the guard is off, a
+filled dot means it is armed for this session) and the chevron opens its
+settings.
 
-1. Click **Handoff** to open its panel.
-2. Turn the switch on.
-3. Choose when it should speak:
+1. Press **Handoff** to arm the guard for this session; press it again to disarm.
+2. Press the chevron to open the settings panel, where you can choose when it
+   should speak:
    - **At a percentage** — when context occupancy reaches the threshold
      (default 90%, range 10–99),
-   - **After first compaction** — when the session's first context compaction
-     completes, or
+   - **On first compaction** — on the first context compaction that completes
+     after you arm the guard, or
    - **Either one** — whichever happens first.
-4. Optionally change the threshold; press Enter or leave the field to apply it.
+3. Optionally change the threshold; press Enter or leave the field to apply it.
 
-The panel also shows the live occupancy reported by the token meter and how many
-compactions the session has had. Your setting is per session and is restored
-when the session is reopened.
+The panel also shows the live occupancy reported by the token meter, how many
+compactions the session has had, and how many reminders this plugin already
+injected — all folded from the session itself. Your setting is per session and
+is restored when the session is reopened.
+
+Every change is a `/handoff` command, so the transcript records a one-line
+command row for it. That row is also what survives a reload: the guard has no
+state outside the session log.
 
 ### Slash command
 
@@ -170,13 +183,19 @@ different instructions, a different document name, or another language.
 ## How the guard behaves
 
 - **Off by default.** Nothing is injected until you arm a session.
-- **Per session.** Arming one session never affects another, including subagent
-  sessions.
-- **Once per context episode.** An episode is the span between successful
-  compactions. The guard speaks at most once per episode: at the threshold, at
-  the first compaction, or at either. When a compaction completes, the next
-  episode begins and the guard may speak again — which is the safety net for a
-  session that keeps running after a handoff.
+- **Per session, with no cross-session leakage.** Arming one session never
+  affects another. In particular, a **subagent child session stays ordinary**:
+  subagent sessions start unarmed, and a fork of an armed session starts
+  unarmed too, because the projection skips the fork-inherited prefix. Arming a
+  subagent session explicitly is possible — it is its own session — but it
+  never happens as a side effect of arming the parent.
+- **Threshold: once per context episode.** An episode is the span between
+  successful compactions. The threshold reminder speaks once per episode; when a
+  compaction completes, the next episode begins and the guard may speak again —
+  the safety net for a session that keeps running after a handoff.
+- **Compaction: once per arming.** The compaction trigger fires on the first
+  compaction that completes after you arm it, and then stays quiet for that
+  arming. Disarm and arm again for another one-shot.
 - **No retroactive fire.** Arming a session that already compacted does not
   immediately remind the model about a compaction from before you armed it; the
   next compaction triggers it.
@@ -192,15 +211,19 @@ There is no plugin storage. The per-session setting and the compaction count are
 folded from the session's own durable log:
 
 - `/handoff` invocations arrive as `command/run` events (log-only, never model
-  history), and
-- successful compactions arrive as `compaction/summary` events.
+  history),
+- successful compactions arrive as `compaction/summary` events, and
+- each reminder this plugin injects arrives as a `user/message` whose source is
+  this plugin, so the reminder count is durable too.
 
-That fold is exposed to the browser as the `contextHandoffGuard` session
-projection, which is why the panel shows the true Host state rather than a local
-guess: reloading the page, reopening the session, or resuming a saved session
-all rebuild the same switch position. The only in-memory state is the
-"already reminded in this episode" latch, which is intentionally a cache — after
-a Host restart it can speak once more in the same episode, which is harmless.
+Events inherited by a fork are skipped by that fold, which is what keeps a
+parent's setting out of its subagent children. The fold is exposed to the
+browser as the `contextHandoffGuard` session projection, so the panel shows the
+true Host state rather than a local guess: reloading the page, reopening the
+session, or resuming a saved session all rebuild the same switch position. The
+only in-memory state is the "already reminded" latch (per episode, plus the
+one-shot compaction latch), which is intentionally a cache — after a Host
+restart it can speak once more in the same episode, which is harmless.
 
 ## Requirements
 
@@ -215,6 +238,11 @@ a Host restart it can speak once more in the same episode, which is harmless.
   disables automatic compaction should use the threshold mode.
 - Web-only client half (`dsh.client.platform: "web"`): works in the browser UI
   and in the desktop shell, which embeds the same web client.
+
+The UI ships English and Persian dictionaries. It renders whichever language the
+host's locale service offers: this DSH release ships a fixed language list that
+does not include Persian, so the Persian copy appears only in a deployment that
+adds that language.
 
 ## How it works
 
@@ -256,6 +284,8 @@ checkout is read directly, so no reinstall is needed.
   `lib/prompt.js` to change the model-facing language.
 - The guard prepares a handoff; it does not create the next session, copy the
   prompt, or carry anything over. You paste the continuation prompt yourself.
+- The setting does not travel into a fork or a subagent child (by design). Arm
+  those sessions themselves if you want the guard there.
 - Arming the guard requires a live agent: on a brand-new, never-messaged session
   the Host may refuse the command until the first prompt exists.
 - There is no "always on for new sessions" switch; the guard is per session by
@@ -263,6 +293,9 @@ checkout is read directly, so no reinstall is needed.
   session you did not arm is worse than one extra click).
 - The panel is a small anchored popover, not a full settings page; the slash
   command covers everything it can do.
+- Every settings change is a slash-command invocation, so it also writes a
+  one-line command row into the transcript. That is the price of durable,
+  replay-safe per-session state without a plugin database.
 - The web client is the only client face; an ACP or headless client shows the
   slash command but not the button.
 
