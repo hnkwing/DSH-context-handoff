@@ -45,7 +45,7 @@ quality decay.
 - **Localized copy** (English and Persian dictionaries), host theme tokens,
   keyboard and screen-reader handling.
 
-![An active Handoff switch in a session header opens a panel with an on switch, a three-way trigger choice, a threshold slider and live context occupancy; beside it, a completed handoff document leads to the next session.](docs/preview.svg)
+![An active Handoff control in a session header — a label toggle plus a chevron — opens a panel with an on switch, a three-way trigger choice, a threshold field, live context occupancy and the reminder count; beside it, a completed handoff document leads to the next session.](docs/preview.svg)
 
 ## Install
 
