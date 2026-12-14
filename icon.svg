@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <title>Context handoff guard</title>
+  <!-- A context gauge with a handoff arrow leaving through its gap. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21.25 10.07 A9.5 9.5 0 1 1 26.93 15.75" stroke="#3568d4" stroke-width="2.8" />
+    <path d="M25 12 L31.2 5.8" stroke="#1a9d6f" stroke-width="2.6" />
+  </g>
+  <path d="M31.2 5.8 L30.07 10.05 L26.96 6.93 Z" fill="#1a9d6f" stroke="#1a9d6f" stroke-width="0.8" stroke-linejoin="round" />
+</svg>

@@ -1,0 +1,1 @@
+![An active Handoff switch in a session header opens a panel with an on switch, a three-way trigger choice, a threshold slider and live context occupancy; beside it, a completed handoff document leads to the next session.](preview.svg)

@@ -1,0 +1,16 @@
+# dsh-context-handoff-guard bundle patch.
+#
+# Mounts the package into a profile's Host composition. The Host half
+# (lib/index.js) registers the per-session state projection, the `/handoff`
+# command, and the pre-step listener that injects the handoff reminder; the
+# `dsh.client` declaration in package.json puts lib/client.js into the browser
+# plugin roster, where it registers the header switch and its panel.
+#
+# Install: Plugins > Add plugin (local directory), or
+#   dsh plugin --profile <name> add <path-to-this-directory>
+# which links the checkout and appends this bundle to `dsh.profile.bundles`.
+- insert:
+    - id: context-handoff-guard
+      # Node-resolvable package name — must stay in sync with package.json
+      # `name`. Quoted because `@` would start a reserved indicator in YAML.
+      name: 'dsh-context-handoff-guard'
